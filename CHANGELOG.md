@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to GenRuntime are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+---
+
+## [Unreleased]
+
+- (Next release)
+
+---
+
+## [0.4.0] — Multi-provider (Phase 5)
+
+### Added
+
+- **OpenAI provider** — Second provider alongside Anthropic and mock. Uses OpenAI Chat Completions API; reads `OPENAI_API_KEY` from env; fails fast if missing when provider is `openai`. Same interface as other providers (retries, metadata, timeout, max_tokens).
+- **Config** — `GENRUNTIME_PROVIDER` now accepts `openai`. Default provider order: `anthropic` if `ANTHROPIC_API_KEY` set, else `openai` if `OPENAI_API_KEY` set, else `mock`. `GENRUNTIME_MODEL` is used for the selected provider (e.g. `gpt-4o-mini` for OpenAI).
+- **GET /ready** — Returns 503 when provider is `openai` and `OPENAI_API_KEY` is not set.
+- **Docs** — README Configuration table updated with `OPENAI_API_KEY` and multi-provider description.
+
+### Changed
+
+- Version set to 0.4.0 for Phase 5 release.
+
+---
+
+## [0.3.0] — Quality + CI (Phase 4)
+
+### Added
+
+- **GitHub Actions CI** — On push/PR to main/master: run unit and integration tests (Python 3.10, 3.11, 3.12), import check (`python -c "import genruntime"`), and `ruff check .`.
+- **README** — “Why GenRuntime” (problem/solution), features table, basic + structured example usage, **Public API** table (all 8 items with one-line descriptions), Development section (run tests, lint). Optional CI badge.
+- **Unit test** — `generate_structured` raises `ValidationError` when validation fails on both attempt and retry.
+
+### Changed
+
+- Version set to 0.3.0 for Phase 4 release.
+
+---
+
+## [0.2.0] — Observability (Phase 3)
+
+### Added
+
+- **request_id** on every request/response and in all log lines for tracing.
+- **Structured logging** with optional `error_type` on failure (in addition to `request_id`, `model`, `latency_ms`, `input_tokens`, `output_tokens`, `status`).
+- **GET /ready** — Readiness probe: checks that config is valid and required env (e.g. `ANTHROPIC_API_KEY`) is set for the selected provider. Does not ping the provider. Returns 200 if ready, 503 if not.
+- **GET /metrics** — Prometheus metrics: `genruntime_requests_total` (counter by model, status), `genruntime_request_latency_seconds` (histogram by model), `genruntime_errors_total` (counter by model).
+- **Configuration** — All options documented in README (env vars and `configure()`).
+
+### Changed
+
+- Failure log lines now include `error_type` (exception class name) in `extra` for easier debugging.
+
+---
+
+## [0.1.0] — Initial release (Phases 1–2)
+
+### Added
+
+- Library API: `generate`, `generate_structured`, `configure`, `GenRuntime`, `GenRuntimeResponse`, `GenRuntimeStructuredResponse`, `GenRuntimeError`, `ValidationError`.
+- Providers: mock (deterministic) and Anthropic Claude (Messages API).
+- Retries with exponential backoff; configurable timeout and max retries.
+- Structured JSON logging to stdout (prompt_length, response_length, meta).
+- FastAPI service: **POST /generate**, **GET /health**.
+- Docker and docker-compose for running the API.
+- Config from env: `ANTHROPIC_API_KEY`, `GENRUNTIME_MODEL`, `GENRUNTIME_TIMEOUT`, `GENRUNTIME_MAX_RETRIES`, `GENRUNTIME_PROVIDER`.

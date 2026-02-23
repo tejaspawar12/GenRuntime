@@ -1,0 +1,9 @@
+# GenRuntime API service. Set ANTHROPIC_API_KEY in .env or environment.
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      # Or use mock provider (no key): GENRUNTIME_PROVIDER=mock

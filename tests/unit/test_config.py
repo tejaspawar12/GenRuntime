@@ -1,0 +1,70 @@
+"""Unit tests for config."""
+
+import os
+
+import pytest
+
+from genruntime.config import Config, DEFAULT_MODEL, DEFAULT_TIMEOUT_SEC, DEFAULT_MAX_RETRIES
+
+
+def test_config_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no env set, defaults are used; provider defaults to mock when no API key."""
+    for key in (
+        "GENRUNTIME_MODEL", "GENRUNTIME_TIMEOUT", "GENRUNTIME_MAX_RETRIES",
+        "GENRUNTIME_PROVIDER", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    c = Config.from_env()
+    assert c.model == DEFAULT_MODEL
+    assert c.timeout_sec == DEFAULT_TIMEOUT_SEC
+    assert c.max_retries == DEFAULT_MAX_RETRIES
+    assert c.provider == "mock"
+    assert c.anthropic_api_key is None
+
+
+def test_config_from_env_anthropic_when_key_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When ANTHROPIC_API_KEY is set and GENRUNTIME_PROVIDER unset, provider is anthropic."""
+    monkeypatch.delenv("GENRUNTIME_PROVIDER", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    c = Config.from_env()
+    assert c.provider == "anthropic"
+    assert c.anthropic_api_key == "sk-test"
+
+
+def test_config_from_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GENRUNTIME_* env vars override defaults."""
+    monkeypatch.setenv("GENRUNTIME_MODEL", "claude-3-opus")
+    monkeypatch.setenv("GENRUNTIME_TIMEOUT", "120")
+    monkeypatch.setenv("GENRUNTIME_MAX_RETRIES", "3")
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    c = Config.from_env()
+    assert c.model == "claude-3-opus"
+    assert c.timeout_sec == 120.0
+    assert c.max_retries == 3
+    assert c.provider == "mock"
+
+
+def test_get_default_provider_mock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """get_default_provider returns MockProvider when provider is mock."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    from genruntime.config import get_default_provider
+    from genruntime.providers import MockProvider
+    p = get_default_provider()
+    assert isinstance(p, MockProvider)
+
+
+def test_config_provider_openai_and_get_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When GENRUNTIME_PROVIDER=openai and OPENAI_API_KEY set, get_default_provider returns OpenAIProvider."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from genruntime.config import Config, get_default_provider
+    from genruntime.providers import OpenAIProvider
+    c = Config.from_env()
+    assert c.provider == "openai"
+    assert c.openai_api_key == "sk-test"
+    p = get_default_provider()
+    assert isinstance(p, OpenAIProvider)
