@@ -1,8 +1,6 @@
 """Unit tests for GenRuntime errors."""
 
-import pytest
-
-from genruntime.errors import GenRuntimeError, ValidationError, ProviderError
+from genruntime.errors import GenRuntimeError, ProviderError, ValidationError
 
 
 def test_gen_runtime_error_message_and_cause() -> None:

@@ -1,7 +1,5 @@
 """Unit tests for the mock provider."""
 
-import pytest
-
 from genruntime.models import GenRuntimeMeta
 from genruntime.providers import MockProvider
 

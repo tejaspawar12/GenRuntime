@@ -101,7 +101,7 @@ def test_configure_overrides_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         assert c.model == "custom-model"
         assert c.max_retries == 5
     finally:
-        from genruntime.config import DEFAULT_MODEL, DEFAULT_MAX_RETRIES
+        from genruntime.config import DEFAULT_MAX_RETRIES, DEFAULT_MODEL
 
         configure(model=DEFAULT_MODEL, max_retries=DEFAULT_MAX_RETRIES)
 

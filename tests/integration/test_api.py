@@ -45,7 +45,9 @@ def test_ready_returns_200_when_mock(monkeypatch: pytest.MonkeyPatch, client: Te
     assert r.json().get("status") == "ready"
 
 
-def test_ready_returns_503_when_anthropic_no_key(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
+def test_ready_returns_503_when_anthropic_no_key(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
     monkeypatch.setenv("GENRUNTIME_PROVIDER", "anthropic")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
@@ -55,7 +57,9 @@ def test_ready_returns_503_when_anthropic_no_key(monkeypatch: pytest.MonkeyPatch
     assert "ANTHROPIC" in r.json().get("reason", "")
 
 
-def test_ready_returns_503_when_openai_no_key(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
+def test_ready_returns_503_when_openai_no_key(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
     monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)

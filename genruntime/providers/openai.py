@@ -41,11 +41,11 @@ class OpenAIProvider(BaseProvider):
         Call OpenAI Chat Completions API and return (text, metadata).
         Supports timeout (seconds) and max_tokens via kwargs.
         """
-        from openai import OpenAI
         from openai import (
             APIConnectionError,
             APITimeoutError,
             AuthenticationError,
+            OpenAI,
             RateLimitError,
         )
 

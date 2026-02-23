@@ -19,7 +19,9 @@ class GenRuntimeMeta(BaseModel):
     model: str = Field(..., description="Model identifier used for this request")
     latency_ms: Optional[float] = Field(default=None, description="Total latency in milliseconds")
     input_tokens: Optional[int] = Field(default=None, description="Input token count from provider")
-    output_tokens: Optional[int] = Field(default=None, description="Output token count from provider")
+    output_tokens: Optional[int] = Field(
+        default=None, description="Output token count from provider"
+    )
     provider: str = Field(..., description="Provider name (e.g. anthropic, mock)")
     retries: int = Field(default=0, description="Number of retries performed")
     status: str = Field(default="success", description="success | error")

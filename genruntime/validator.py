@@ -5,7 +5,8 @@ Schema validation: parse response text (e.g. JSON) and validate with Pydantic.
 import json
 from typing import TypeVar
 
-from pydantic import BaseModel, ValidationError as PydanticValidationError
+from pydantic import BaseModel
+from pydantic import ValidationError as PydanticValidationError
 
 from genruntime.errors import ValidationError as GenRuntimeValidationError
 

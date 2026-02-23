@@ -111,7 +111,11 @@ class AnthropicProvider(BaseProvider):
         elapsed_ms = (time.perf_counter() - start) * 1000
         text = _get_text_from_content(response.content)
         usage = response.usage
-        model_str = response.model if isinstance(response.model, str) else getattr(response.model, "id", str(response.model))
+        model_str = (
+            response.model
+            if isinstance(response.model, str)
+            else getattr(response.model, "id", str(response.model))
+        )
         meta = GenRuntimeMeta(
             request_id=getattr(response, "id", None),
             model=model_str,

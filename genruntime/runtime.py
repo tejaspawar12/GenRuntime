@@ -150,7 +150,8 @@ def generate_structured(
     provider: BaseProvider | None = None,
 ) -> GenRuntimeStructuredResponse:
     """
-    Run inference, parse response as JSON, validate with schema. Returns GenRuntimeStructuredResponse(parsed=..., meta=...).
+    Run inference, parse response as JSON, validate with schema.
+    Returns GenRuntimeStructuredResponse(parsed=..., meta=...).
     On validation failure, retries once (one more inference then validate).
     """
     text, meta = generate_raw(

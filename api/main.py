@@ -12,7 +12,7 @@ from genruntime.metrics import get_metrics, record_error, record_success
 
 app = FastAPI(
     title="GenRuntime API",
-    description="LLM-as-a-Service: reliable, observable inference. Same runtime as the Python library.",
+    description="LLM-as-a-Service: reliable, observable inference. Same runtime as the library.",
     version="0.4.0",
 )
 
@@ -42,12 +42,18 @@ def ready() -> JSONResponse:
         config = Config.from_env()
         if config.provider == "anthropic" and not config.anthropic_api_key:
             return JSONResponse(
-                content={"status": "not_ready", "reason": "ANTHROPIC_API_KEY not set for anthropic provider"},
+                content={
+                    "status": "not_ready",
+                    "reason": "ANTHROPIC_API_KEY not set for anthropic provider",
+                },
                 status_code=503,
             )
         if config.provider == "openai" and not config.openai_api_key:
             return JSONResponse(
-                content={"status": "not_ready", "reason": "OPENAI_API_KEY not set for openai provider"},
+                content={
+                    "status": "not_ready",
+                    "reason": "OPENAI_API_KEY not set for openai provider",
+                },
                 status_code=503,
             )
         return JSONResponse(content={"status": "ready"}, status_code=200)

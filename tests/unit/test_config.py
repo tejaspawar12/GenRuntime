@@ -1,10 +1,13 @@
 """Unit tests for config."""
 
-import os
-
 import pytest
 
-from genruntime.config import Config, DEFAULT_MODEL, DEFAULT_TIMEOUT_SEC, DEFAULT_MAX_RETRIES
+from genruntime.config import (
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_MODEL,
+    DEFAULT_TIMEOUT_SEC,
+    Config,
+)
 
 
 def test_config_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -57,7 +60,7 @@ def test_get_default_provider_mock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_config_provider_openai_and_get_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When GENRUNTIME_PROVIDER=openai and OPENAI_API_KEY set, get_default_provider returns OpenAIProvider."""
+    """Provider=openai and OPENAI_API_KEY set -> get_default_provider returns OpenAIProvider."""
     monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
