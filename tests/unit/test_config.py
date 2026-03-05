@@ -4,10 +4,11 @@ import pytest
 
 from genruntime.config import (
     DEFAULT_MAX_RETRIES,
-    DEFAULT_MODEL,
+    DEFAULT_MODEL_MOCK,
     DEFAULT_TIMEOUT_SEC,
     Config,
 )
+from genruntime.errors import ConfigError
 
 
 def test_config_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -18,7 +19,7 @@ def test_config_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         monkeypatch.delenv(key, raising=False)
     c = Config.from_env()
-    assert c.model == DEFAULT_MODEL
+    assert c.model == DEFAULT_MODEL_MOCK
     assert c.timeout_sec == DEFAULT_TIMEOUT_SEC
     assert c.max_retries == DEFAULT_MAX_RETRIES
     assert c.provider == "mock"
@@ -26,12 +27,14 @@ def test_config_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_config_from_env_anthropic_when_key_set(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When ANTHROPIC_API_KEY is set and GENRUNTIME_PROVIDER unset, provider is anthropic."""
+    """When ANTHROPIC_API_KEY and GENRUNTIME_MODEL set, provider is anthropic."""
     monkeypatch.delenv("GENRUNTIME_PROVIDER", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "claude-3-5-haiku-20241022")
     c = Config.from_env()
     assert c.provider == "anthropic"
     assert c.anthropic_api_key == "sk-test"
+    assert c.model == "claude-3-5-haiku-20241022"
 
 
 def test_config_from_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,14 +63,70 @@ def test_get_default_provider_mock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_config_provider_openai_and_get_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Provider=openai and OPENAI_API_KEY set -> get_default_provider returns OpenAIProvider."""
+    """OpenAI provider + keys + model -> get_default_provider returns OpenAIProvider."""
     monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "gpt-4o-mini")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     from genruntime.config import Config, get_default_provider
     from genruntime.providers import OpenAIProvider
     c = Config.from_env()
     assert c.provider == "openai"
     assert c.openai_api_key == "sk-test"
+    assert c.model == "gpt-4o-mini"
     p = get_default_provider()
     assert isinstance(p, OpenAIProvider)
+
+
+def test_config_raises_when_anthropic_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when provider=anthropic and ANTHROPIC_API_KEY not set."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "anthropic")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "claude-3-5-haiku")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
+        Config.from_env()
+
+
+def test_config_raises_when_openai_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when provider=openai and OPENAI_API_KEY not set."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "gpt-4o-mini")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
+        Config.from_env()
+
+
+def test_config_raises_when_anthropic_no_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when provider=anthropic and GENRUNTIME_MODEL not set."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.delenv("GENRUNTIME_MODEL", raising=False)
+    with pytest.raises(ConfigError, match="Missing GENRUNTIME_MODEL"):
+        Config.from_env()
+
+
+def test_config_raises_unsupported_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when GENRUNTIME_PROVIDER is unsupported."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "xyz")
+    with pytest.raises(ConfigError, match="Unsupported provider"):
+        Config.from_env()
+
+
+def test_config_raises_invalid_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when GENRUNTIME_TIMEOUT is not positive."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("GENRUNTIME_TIMEOUT", "0")
+    with pytest.raises(ConfigError, match="must be positive"):
+        Config.from_env()
+
+
+def test_config_raises_invalid_max_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when GENRUNTIME_MAX_RETRIES is negative."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("GENRUNTIME_MAX_RETRIES", "-1")
+    with pytest.raises(ConfigError, match=">= 0"):
+        Config.from_env()

@@ -15,6 +15,7 @@ from genruntime.logger import log_request
 from genruntime.models import GenRuntimeMeta, GenRuntimeResponse, GenRuntimeStructuredResponse
 from genruntime.providers.base import BaseProvider
 from genruntime.validator import validate as validate_schema
+from genruntime.version import __version__ as genruntime_version
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -67,9 +68,18 @@ def generate_raw(
                 prompt, resolved_provider, resolved_model, timeout_sec
             )
             meta = meta.model_copy(
-                update={"request_id": request_id, "retries": retries_used}
+                update={
+                    "request_id": request_id,
+                    "retries": retries_used,
+                    "genruntime_version": genruntime_version,
+                }
             )
-            log_request(meta, prompt_length=len(prompt), response_length=len(text))
+            log_request(
+                meta,
+                prompt_length=len(prompt),
+                response_length=len(text),
+                prompt=prompt,
+            )
             return (text, meta)
         except ProviderError as e:
             last_error = e
@@ -84,11 +94,13 @@ def generate_raw(
                     provider=resolved_provider.__class__.__name__.replace("Provider", "").lower(),
                     retries=retries_used,
                     status="error",
+                    genruntime_version=genruntime_version,
                 )
                 log_request(
                     failure_meta,
                     prompt_length=len(prompt),
                     response_length=0,
+                    prompt=prompt,
                     extra={"error": str(e), "error_type": type(e).__name__},
                 )
                 raise
@@ -106,11 +118,13 @@ def generate_raw(
                 provider=resolved_provider.__class__.__name__.replace("Provider", "").lower(),
                 retries=retries_used,
                 status="error",
+                genruntime_version=genruntime_version,
             )
             log_request(
                 failure_meta,
                 prompt_length=len(prompt),
                 response_length=0,
+                prompt=prompt,
                 extra={"error": str(e), "error_type": type(e).__name__},
             )
             raise

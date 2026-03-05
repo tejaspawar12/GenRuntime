@@ -132,7 +132,8 @@ print(response.meta.request_id)
 ```python
 from genruntime import generate, configure
 
-configure(model="claude-3-haiku-20240307")
+# For anthropic/openai you must set model (no default for real providers)
+configure(model="claude-3-5-haiku-20241022")
 
 response = generate("Explain neural networks simply")
 print(response.text)
@@ -203,18 +204,47 @@ curl http://localhost:8000/metrics
 
 ## Configuration
 
-All runtime and API behaviour can be configured via environment variables (12-factor style; no secrets in code).
+All runtime and API behaviour is configured via environment variables (12-factor style; no secrets in code). Invalid or missing config raises **ConfigError** at startup or first use (fail fast).
 
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `ANTHROPIC_API_KEY` | API key for Anthropic Claude (required if provider is `anthropic`) | — |
 | `OPENAI_API_KEY` | API key for OpenAI (required if provider is `openai`) | — |
-| `GENRUNTIME_PROVIDER` | Provider: `anthropic`, `openai`, or `mock` | `anthropic` if ANTHROPIC_API_KEY set, else `openai` if OPENAI_API_KEY set, else `mock` |
-| `GENRUNTIME_MODEL` | Default model (e.g. `claude-3-haiku-20240307`, `gpt-4o-mini`) | `claude-3-haiku-20240307` |
-| `GENRUNTIME_TIMEOUT` | Request timeout in seconds | `60` |
-| `GENRUNTIME_MAX_RETRIES` | Max retries on transient failure | `2` |
+| `GENRUNTIME_PROVIDER` | Provider: `anthropic`, `openai`, or `mock` | Inferred: anthropic if ANTHROPIC_API_KEY set, else openai if OPENAI_API_KEY set, else mock |
+| `GENRUNTIME_MODEL` | Model ID (e.g. `claude-3-5-haiku-20241022`, `gpt-4o-mini`). **Required** for `anthropic` and `openai`; optional for `mock` (default `mock-model`) | `mock-model` when provider is mock only |
+| `GENRUNTIME_TIMEOUT` | Request timeout in seconds (must be &gt; 0) | `60` |
+| `GENRUNTIME_MAX_RETRIES` | Max retries on transient failure (must be ≥ 0) | `2` |
+| `GENRUNTIME_LOG_PROMPTS` | Set to `true` to log full prompt in request logs (debug only; not recommended for production or FERPA-sensitive data) | unset (prompt not logged) |
 
 You can also set defaults in code with `configure(model=..., timeout=..., max_retries=...)` (see Public API below).
+
+### Provider setup
+
+- **Mock:** Set `GENRUNTIME_PROVIDER=mock` (or leave unset with no API keys). No key or model required.
+- **Anthropic:** Set `ANTHROPIC_API_KEY` and `GENRUNTIME_MODEL` (e.g. `claude-3-5-haiku-20241022`). Set `GENRUNTIME_PROVIDER=anthropic` to force anthropic when both keys exist.
+- **OpenAI:** Set `OPENAI_API_KEY` and `GENRUNTIME_MODEL` (e.g. `gpt-4o-mini`). Set `GENRUNTIME_PROVIDER=openai` to force OpenAI.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|--------|--------|-----|
+| `ConfigError: Missing GENRUNTIME_MODEL for provider=anthropic` | Real providers require an explicit model (no default). | Set `GENRUNTIME_MODEL` (e.g. `claude-3-5-haiku-20241022`) or pass `model=...` in code. |
+| `ConfigError: ANTHROPIC_API_KEY is not configured` | Provider is anthropic but no key set. | Set `ANTHROPIC_API_KEY` or switch to `GENRUNTIME_PROVIDER=mock` / openai with `OPENAI_API_KEY`. |
+| `ConfigError: OPENAI_API_KEY is not configured` | Provider is openai but no key set. | Set `OPENAI_API_KEY` or switch provider. |
+| `ConfigError: Unsupported provider: xyz` | Invalid `GENRUNTIME_PROVIDER`. | Use `anthropic`, `openai`, or `mock`. |
+| `ConfigError: GENRUNTIME_TIMEOUT must be positive` | Timeout ≤ 0. | Set a positive number (e.g. `60`). |
+| `ConfigError: GENRUNTIME_MAX_RETRIES must be >= 0` | Negative retries. | Set 0 or a positive integer. |
+
+---
+
+## Logging and privacy
+
+By default GenRuntime **does not log full prompts or responses** (only lengths and a short hash of the prompt). This is suitable for production and FERPA-sensitive environments.
+
+- Each request is logged as one JSON line: `request_id`, `model`, `provider`, `latency_ms`, `prompt_length`, `response_length`, `prompt_hash` (when prompt is passed to the logger), `status`, and optional `extra`.
+- To include the full prompt in logs (e.g. for local debugging), set `GENRUNTIME_LOG_PROMPTS=true`. Do not use this in production or where logs may contain PII or sensitive data.
 
 ---
 
@@ -231,6 +261,7 @@ The stable surface is **8 items**. Everything else is internal.
 | `GenRuntimeResponse` | Response type: `.text` (str), `.meta` (GenRuntimeMeta). |
 | `GenRuntimeStructuredResponse` | Response type: `.parsed` (Pydantic model), `.meta` (GenRuntimeMeta). |
 | `GenRuntimeError` | Base exception for all runtime failures. |
+| `ConfigError` | Raised when configuration is invalid or missing (e.g. missing model or API key). |
 | `ValidationError` | Raised when structured output fails schema validation after retries. |
 
 ---

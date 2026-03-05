@@ -1,5 +1,6 @@
 """
 Configuration from environment. 12-factor style; no secrets in code.
+Validates on load: fail fast with ConfigError for invalid or missing config.
 """
 
 from __future__ import annotations
@@ -8,11 +9,13 @@ import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from genruntime.errors import ConfigError
+
 if TYPE_CHECKING:
     from genruntime.providers.base import BaseProvider
 
-# Defaults in code (no secrets)
-DEFAULT_MODEL = "claude-3-haiku-20240307"
+# Defaults: only used for mock provider or when explicitly set
+DEFAULT_MODEL_MOCK = "mock-model"
 DEFAULT_TIMEOUT_SEC = 60.0
 DEFAULT_MAX_RETRIES = 2
 
@@ -50,12 +53,44 @@ class Config:
 
     @classmethod
     def from_env(cls) -> "Config":
-        """Load config from environment and configure() overrides. Overrides take precedence."""
-        model = _config_overrides.get("model")
-        if model is None:
-            model = os.environ.get("GENRUNTIME_MODEL", "").strip() or DEFAULT_MODEL
+        """
+        Load config from environment and configure() overrides. Overrides take precedence.
+        Validates and raises ConfigError for invalid or missing config (fail fast).
+        """
+        raw_provider = (os.environ.get("GENRUNTIME_PROVIDER", "") or "").strip().lower()
+        if raw_provider and raw_provider not in ("anthropic", "mock", "openai"):
+            raise ConfigError(f"Unsupported provider: {raw_provider!r}")
+
+        anthropic_api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or None
+        openai_api_key = os.environ.get("OPENAI_API_KEY", "").strip() or None
+
+        if raw_provider in ("anthropic", "mock", "openai"):
+            provider = raw_provider
         else:
-            model = str(model)
+            if anthropic_api_key:
+                provider = "anthropic"
+            elif openai_api_key:
+                provider = "openai"
+            else:
+                provider = "mock"
+
+        if provider == "anthropic" and not anthropic_api_key:
+            raise ConfigError("ANTHROPIC_API_KEY is not configured")
+        if provider == "openai" and not openai_api_key:
+            raise ConfigError("OPENAI_API_KEY is not configured")
+
+        model_override = _config_overrides.get("model")
+        model_env = os.environ.get("GENRUNTIME_MODEL", "").strip()
+        if model_override is not None:
+            model = str(model_override).strip()
+        else:
+            model = model_env or None
+
+        if provider in ("anthropic", "openai"):
+            if not model:
+                raise ConfigError(f"Missing GENRUNTIME_MODEL for provider={provider}")
+        else:
+            model = model or DEFAULT_MODEL_MOCK
 
         timeout_sec = _config_overrides.get("timeout_sec")
         if timeout_sec is None:
@@ -63,6 +98,8 @@ class Config:
             timeout_sec = float(raw_timeout) if raw_timeout else DEFAULT_TIMEOUT_SEC
         else:
             timeout_sec = float(timeout_sec)
+        if timeout_sec <= 0:
+            raise ConfigError("GENRUNTIME_TIMEOUT must be positive")
 
         max_retries = _config_overrides.get("max_retries")
         if max_retries is None:
@@ -70,21 +107,9 @@ class Config:
             max_retries = int(raw_retries) if raw_retries else DEFAULT_MAX_RETRIES
         else:
             max_retries = int(max_retries)
+        if max_retries < 0:
+            raise ConfigError("GENRUNTIME_MAX_RETRIES must be >= 0")
 
-        raw_provider = (os.environ.get("GENRUNTIME_PROVIDER", "") or "").strip().lower()
-        if raw_provider in ("anthropic", "mock", "openai"):
-            provider = raw_provider
-        else:
-            # Default: Claude-first, then OpenAI, then mock
-            if os.environ.get("ANTHROPIC_API_KEY", "").strip():
-                provider = "anthropic"
-            elif os.environ.get("OPENAI_API_KEY", "").strip():
-                provider = "openai"
-            else:
-                provider = "mock"
-
-        anthropic_api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or None
-        openai_api_key = os.environ.get("OPENAI_API_KEY", "").strip() or None
         return cls(
             model=model,
             timeout_sec=timeout_sec,

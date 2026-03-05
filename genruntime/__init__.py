@@ -3,9 +3,10 @@
 # GenRuntimeResponse, GenRuntimeStructuredResponse, GenRuntimeError, ValidationError
 
 from genruntime.config import configure
-from genruntime.errors import GenRuntimeError, ValidationError
+from genruntime.errors import ConfigError, GenRuntimeError, ValidationError
 from genruntime.models import GenRuntimeResponse, GenRuntimeStructuredResponse
 from genruntime.runtime import GenRuntime, generate, generate_structured
+from genruntime.version import __version__
 
 __all__ = [
     "configure",
@@ -14,6 +15,8 @@ __all__ = [
     "GenRuntime",
     "GenRuntimeResponse",
     "GenRuntimeStructuredResponse",
+    "ConfigError",
     "GenRuntimeError",
     "ValidationError",
+    "__version__",
 ]

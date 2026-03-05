@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genruntime"
-version = "0.4.0"
+version = "0.5.0"
 description = "LLM-as-a-Service runtime: reliable, observable, schema-validated inference"
 readme = "README.md"
 requires-python = ">=3.10"

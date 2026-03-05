@@ -12,8 +12,13 @@ from genruntime.providers.base import BaseProvider
 from genruntime.runtime import GenRuntime, generate, generate_raw, generate_structured
 
 
-def test_generate_raw_with_mock_provider(capsys: pytest.CaptureFixture[str]) -> None:
+def test_generate_raw_with_mock_provider(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """generate_raw with injected mock returns text and meta and logs one line."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     provider = MockProvider(response_text="Mocked reply")
     text, meta = generate_raw("Hello", provider=provider)
     assert text == "Mocked reply"
@@ -28,8 +33,13 @@ def test_generate_raw_with_mock_provider(capsys: pytest.CaptureFixture[str]) -> 
     assert log_line.get("response_length") == len("Mocked reply")
 
 
-def test_generate_returns_gen_runtime_response(capsys: pytest.CaptureFixture[str]) -> None:
+def test_generate_returns_gen_runtime_response(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """generate() returns GenRuntimeResponse with text and meta."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     provider = MockProvider(response_text="Hi")
     response = generate("Hey", provider=provider)
     assert response.text == "Hi"
@@ -37,8 +47,13 @@ def test_generate_returns_gen_runtime_response(capsys: pytest.CaptureFixture[str
     assert response.meta.request_id is not None
 
 
-def test_retry_on_transient_failure(capsys: pytest.CaptureFixture[str]) -> None:
+def test_retry_on_transient_failure(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """When provider raises retryable ProviderError then succeeds, we get success and retries=1."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     class FailOnceProvider(BaseProvider):
         def __init__(self) -> None:
@@ -57,8 +72,11 @@ def test_retry_on_transient_failure(capsys: pytest.CaptureFixture[str]) -> None:
     assert meta.status == "success"
 
 
-def test_no_retry_on_non_retryable_error() -> None:
+def test_no_retry_on_non_retryable_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """When provider raises non-retryable ProviderError, we do not retry and raise."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     class AuthFailProvider(BaseProvider):
         def generate(self, prompt: str, model: str, **kwargs) -> tuple[str, GenRuntimeMeta]:
@@ -76,8 +94,13 @@ class _SimpleSchema(BaseModel):
     value: int
 
 
-def test_generate_structured_returns_parsed_and_meta(capsys: pytest.CaptureFixture[str]) -> None:
+def test_generate_structured_returns_parsed_and_meta(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """generate_structured with mock returning JSON returns GenRuntimeStructuredResponse."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "mock")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     provider = MockProvider(response_text='{"name": "foo", "value": 10}')
     result = generate_structured("Return JSON", _SimpleSchema, provider=provider)
     assert result.parsed.name == "foo"
@@ -101,9 +124,9 @@ def test_configure_overrides_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         assert c.model == "custom-model"
         assert c.max_retries == 5
     finally:
-        from genruntime.config import DEFAULT_MAX_RETRIES, DEFAULT_MODEL
+        from genruntime.config import DEFAULT_MAX_RETRIES, DEFAULT_MODEL_MOCK
 
-        configure(model=DEFAULT_MODEL, max_retries=DEFAULT_MAX_RETRIES)
+        configure(model=DEFAULT_MODEL_MOCK, max_retries=DEFAULT_MAX_RETRIES)
 
 
 def test_gen_runtime_class_generate() -> None:

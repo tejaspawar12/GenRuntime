@@ -12,6 +12,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.5.0] — Stability & Production Hardening (Phase 7)
+
+### Added
+
+- **Strict config validation** — `Config.from_env()` validates on load and raises **ConfigError** for invalid or missing config: unsupported provider, missing API key for selected provider, missing `GENRUNTIME_MODEL` for anthropic/openai, invalid timeout (≤ 0) or max_retries (&lt; 0).
+- **No default model for real providers** — Anthropic and OpenAI require `GENRUNTIME_MODEL` or `model=`; mock provider keeps default `mock-model` for zero-config tryout.
+- **Error taxonomy** — **ConfigError**, **TransientProviderError**, **TimeoutError** added under `GenRuntimeError`; **ConfigError** exported in public API.
+- **Privacy-safe logging** — Logs include `prompt_hash` (when prompt is available) and never full prompt by default. Set `GENRUNTIME_LOG_PROMPTS=true` to include full prompt (debug only).
+- **genruntime_version in metadata** — Every `GenRuntimeMeta` and response can include `genruntime_version` (from `genruntime.version.__version__`).
+- **Structured API error format** — FastAPI returns `{"error": {"type": "config_error"|"validation_error"|"provider_error", "message": "...", "request_id": "..."}}` for GenRuntime errors; no raw stack traces.
+- **README** — Configuration (env vars, provider setup), Troubleshooting (common ConfigErrors), Logging and privacy (`GENRUNTIME_LOG_PROMPTS`, prompt_hash).
+
+### Changed
+
+- **Config** — Default model only for mock (`DEFAULT_MODEL_MOCK`); anthropic/openai require explicit model. Validation is fail-fast.
+- **GET /ready** — Uses `Config.from_env()`; ConfigError returns 503 with reason.
+- **Public API** — `ConfigError` added to exports; package version in `genruntime.version.__version__` and `genruntime.__version__`.
+- Version set to 0.5.0.
+
+---
+
 ## [0.4.0] — Multi-provider (Phase 5)
 
 ### Added

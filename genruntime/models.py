@@ -25,6 +25,9 @@ class GenRuntimeMeta(BaseModel):
     provider: str = Field(..., description="Provider name (e.g. anthropic, mock)")
     retries: int = Field(default=0, description="Number of retries performed")
     status: str = Field(default="success", description="success | error")
+    genruntime_version: Optional[str] = Field(
+        default=None, description="GenRuntime package version"
+    )
 
     model_config = {"extra": "forbid"}
 
