@@ -69,6 +69,31 @@ def test_ready_returns_503_when_openai_no_key(
     assert "OPENAI" in r.json().get("reason", "")
 
 
+def test_ready_returns_200_when_openai_compatible_configured(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("GENRUNTIME_BASE_URL", "http://localhost:1234/v1")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "local/llama")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    r = client.get("/ready")
+    assert r.status_code == 200
+    assert r.json().get("status") == "ready"
+
+
+def test_ready_returns_503_when_openai_compatible_no_base_url(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "local/llama")
+    monkeypatch.delenv("GENRUNTIME_BASE_URL", raising=False)
+    r = client.get("/ready")
+    assert r.status_code == 503
+    assert "not_ready" in r.json().get("status", "")
+    assert "GENRUNTIME_BASE_URL" in r.json().get("reason", "")
+
+
 def test_metrics_returns_prometheus_text(client: TestClient) -> None:
     r = client.get("/metrics")
     assert r.status_code == 200

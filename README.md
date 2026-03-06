@@ -25,7 +25,7 @@
 | Health & readiness | `GET /health` (liveness), `GET /ready` (config and env check; no provider ping) |
 | Prometheus metrics | `GET /metrics` — request count, latency histogram, error count (by model/status) |
 | Docker | Dockerfile and docker-compose; run API with env-based config |
-| Multi-provider | **Mock** (no key), **Anthropic Claude**, and **OpenAI**; config-driven via `GENRUNTIME_PROVIDER` and `GENRUNTIME_MODEL` |
+| Multi-provider | **Mock**, **Anthropic Claude**, **OpenAI**, and **OpenAI-compatible** (LM Studio, vLLM, etc.); config-driven via `GENRUNTIME_PROVIDER` and `GENRUNTIME_MODEL` |
 
 ---
 
@@ -210,8 +210,11 @@ All runtime and API behaviour is configured via environment variables (12-factor
 |----------|-------------|---------|
 | `ANTHROPIC_API_KEY` | API key for Anthropic Claude (required if provider is `anthropic`) | — |
 | `OPENAI_API_KEY` | API key for OpenAI (required if provider is `openai`) | — |
-| `GENRUNTIME_PROVIDER` | Provider: `anthropic`, `openai`, or `mock` | Inferred: anthropic if ANTHROPIC_API_KEY set, else openai if OPENAI_API_KEY set, else mock |
-| `GENRUNTIME_MODEL` | Model ID (e.g. `claude-3-5-haiku-20241022`, `gpt-4o-mini`). **Required** for `anthropic` and `openai`; optional for `mock` (default `mock-model`) | `mock-model` when provider is mock only |
+| `GENRUNTIME_PROVIDER` | Provider: `anthropic`, `openai`, `openai_compatible`, or `mock` | Inferred: anthropic if ANTHROPIC_API_KEY set, else openai if OPENAI_API_KEY set, else mock |
+| `GENRUNTIME_MODEL` | Model ID (e.g. `claude-3-5-haiku-20241022`, `gpt-4o-mini`, `local/llama`). **Required** for `anthropic`, `openai`, and `openai_compatible`; optional for `mock` (default `mock-model`) | `mock-model` when provider is mock only |
+| `GENRUNTIME_BASE_URL` | Base URL for `openai_compatible` (e.g. `http://localhost:1234/v1`). **Required** when provider is `openai_compatible`. | — |
+| `GENRUNTIME_API_KEY` | Optional API key for `openai_compatible` (Bearer header). | — |
+| `GENRUNTIME_HEADERS_JSON` | Optional JSON object of extra headers for `openai_compatible` (e.g. `{"X-Custom":"value"}`). | — |
 | `GENRUNTIME_TIMEOUT` | Request timeout in seconds (must be &gt; 0) | `60` |
 | `GENRUNTIME_MAX_RETRIES` | Max retries on transient failure (must be ≥ 0) | `2` |
 | `GENRUNTIME_LOG_PROMPTS` | Set to `true` to log full prompt in request logs (debug only; not recommended for production or FERPA-sensitive data) | unset (prompt not logged) |
@@ -223,6 +226,37 @@ You can also set defaults in code with `configure(model=..., timeout=..., max_re
 - **Mock:** Set `GENRUNTIME_PROVIDER=mock` (or leave unset with no API keys). No key or model required.
 - **Anthropic:** Set `ANTHROPIC_API_KEY` and `GENRUNTIME_MODEL` (e.g. `claude-3-5-haiku-20241022`). Set `GENRUNTIME_PROVIDER=anthropic` to force anthropic when both keys exist.
 - **OpenAI:** Set `OPENAI_API_KEY` and `GENRUNTIME_MODEL` (e.g. `gpt-4o-mini`). Set `GENRUNTIME_PROVIDER=openai` to force OpenAI.
+- **OpenAI-compatible (self-hosted):** Set `GENRUNTIME_PROVIDER=openai_compatible`, `GENRUNTIME_BASE_URL` (e.g. `http://localhost:1234/v1`), and `GENRUNTIME_MODEL` (e.g. the model name shown in LM Studio). Optionally set `GENRUNTIME_API_KEY` or `GENRUNTIME_HEADERS_JSON`. See [Self-hosted / local models](#self-hosted--local-models) below.
+
+---
+
+## Self-hosted / local models
+
+GenRuntime can call any server that exposes an **OpenAI-style** `POST /v1/chat/completions` API. This includes [LM Studio](https://lmstudio.ai/), [vLLM](https://docs.vllm.ai/), Ollama (with OpenAI compatibility), and other gateways.
+
+**1. Start your local server** (e.g. LM Studio: load a model and start the local server; it usually listens on `http://localhost:1234/v1`).
+
+**2. Set environment variables:**
+
+```bash
+set GENRUNTIME_PROVIDER=openai_compatible
+set GENRUNTIME_BASE_URL=http://localhost:1234/v1
+set GENRUNTIME_MODEL=local-model-name
+```
+
+Use the model name your server reports (e.g. in LM Studio the model name you loaded). If your server uses a different port or path, set `GENRUNTIME_BASE_URL` accordingly (with or without `/v1`; GenRuntime will normalize it).
+
+**3. Use GenRuntime as usual:**
+
+```python
+from genruntime import generate
+
+response = generate("Hello, local model!")
+print(response.text)
+print(response.meta.provider)  # "openai_compatible"
+```
+
+See the [examples/local_models](examples/local_models/) folder for a quickstart and demo scripts.
 
 ---
 
@@ -233,7 +267,8 @@ You can also set defaults in code with `configure(model=..., timeout=..., max_re
 | `ConfigError: Missing GENRUNTIME_MODEL for provider=anthropic` | Real providers require an explicit model (no default). | Set `GENRUNTIME_MODEL` (e.g. `claude-3-5-haiku-20241022`) or pass `model=...` in code. |
 | `ConfigError: ANTHROPIC_API_KEY is not configured` | Provider is anthropic but no key set. | Set `ANTHROPIC_API_KEY` or switch to `GENRUNTIME_PROVIDER=mock` / openai with `OPENAI_API_KEY`. |
 | `ConfigError: OPENAI_API_KEY is not configured` | Provider is openai but no key set. | Set `OPENAI_API_KEY` or switch provider. |
-| `ConfigError: Unsupported provider: xyz` | Invalid `GENRUNTIME_PROVIDER`. | Use `anthropic`, `openai`, or `mock`. |
+| `ConfigError: Unsupported provider: xyz` | Invalid `GENRUNTIME_PROVIDER`. | Use `anthropic`, `openai`, `openai_compatible`, or `mock`. |
+| `ConfigError: GENRUNTIME_BASE_URL is required for openai_compatible provider` | Provider is openai_compatible but base URL not set. | Set `GENRUNTIME_BASE_URL` (e.g. `http://localhost:1234/v1`). |
 | `ConfigError: GENRUNTIME_TIMEOUT must be positive` | Timeout ≤ 0. | Set a positive number (e.g. `60`). |
 | `ConfigError: GENRUNTIME_MAX_RETRIES must be >= 0` | Negative retries. | Set 0 or a positive integer. |
 

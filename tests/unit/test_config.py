@@ -14,8 +14,15 @@ from genruntime.errors import ConfigError
 def test_config_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """With no env set, defaults are used; provider defaults to mock when no API key."""
     for key in (
-        "GENRUNTIME_MODEL", "GENRUNTIME_TIMEOUT", "GENRUNTIME_MAX_RETRIES",
-        "GENRUNTIME_PROVIDER", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
+        "GENRUNTIME_MODEL",
+        "GENRUNTIME_TIMEOUT",
+        "GENRUNTIME_MAX_RETRIES",
+        "GENRUNTIME_PROVIDER",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GENRUNTIME_BASE_URL",
+        "GENRUNTIME_API_KEY",
+        "GENRUNTIME_HEADERS_JSON",
     ):
         monkeypatch.delenv(key, raising=False)
     c = Config.from_env()
@@ -130,3 +137,38 @@ def test_config_raises_invalid_max_retries(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("GENRUNTIME_MAX_RETRIES", "-1")
     with pytest.raises(ConfigError, match=">= 0"):
         Config.from_env()
+
+
+def test_config_openai_compatible_requires_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when provider=openai_compatible and GENRUNTIME_BASE_URL not set."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "local-model")
+    monkeypatch.delenv("GENRUNTIME_BASE_URL", raising=False)
+    with pytest.raises(ConfigError, match="GENRUNTIME_BASE_URL"):
+        Config.from_env()
+
+
+def test_config_openai_compatible_requires_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ConfigError when provider=openai_compatible and GENRUNTIME_MODEL not set."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("GENRUNTIME_BASE_URL", "http://localhost:1234/v1")
+    monkeypatch.delenv("GENRUNTIME_MODEL", raising=False)
+    with pytest.raises(ConfigError, match="Missing GENRUNTIME_MODEL"):
+        Config.from_env()
+
+
+def test_config_openai_compatible_and_get_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """openai_compatible with base_url + model -> get_default_provider returns OpenAICompatibleProvider."""
+    monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("GENRUNTIME_BASE_URL", "http://localhost:1234")
+    monkeypatch.setenv("GENRUNTIME_MODEL", "local/llama")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    from genruntime.config import get_default_provider
+    from genruntime.providers import OpenAICompatibleProvider
+    c = Config.from_env()
+    assert c.provider == "openai_compatible"
+    assert c.openai_compatible_base_url == "http://localhost:1234"
+    assert c.model == "local/llama"
+    p = get_default_provider()
+    assert isinstance(p, OpenAICompatibleProvider)

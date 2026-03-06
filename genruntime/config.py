@@ -19,7 +19,7 @@ DEFAULT_MODEL_MOCK = "mock-model"
 DEFAULT_TIMEOUT_SEC = 60.0
 DEFAULT_MAX_RETRIES = 2
 
-ProviderKind = Literal["anthropic", "mock", "openai"]
+ProviderKind = Literal["anthropic", "mock", "openai", "openai_compatible"]
 
 # Global overrides set by configure(). Keys: model, timeout_sec, max_retries.
 _config_overrides: dict[str, str | float | int] = {}
@@ -50,6 +50,10 @@ class Config:
     provider: ProviderKind
     anthropic_api_key: str | None  # Only set when provider is anthropic; never logged
     openai_api_key: str | None  # Only set when provider is openai; never logged
+    # openai_compatible: only set when provider is openai_compatible
+    openai_compatible_base_url: str | None
+    openai_compatible_api_key: str | None
+    openai_compatible_headers_json: str | None
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -58,13 +62,23 @@ class Config:
         Validates and raises ConfigError for invalid or missing config (fail fast).
         """
         raw_provider = (os.environ.get("GENRUNTIME_PROVIDER", "") or "").strip().lower()
-        if raw_provider and raw_provider not in ("anthropic", "mock", "openai"):
+        if raw_provider and raw_provider not in (
+            "anthropic",
+            "mock",
+            "openai",
+            "openai_compatible",
+        ):
             raise ConfigError(f"Unsupported provider: {raw_provider!r}")
 
         anthropic_api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or None
         openai_api_key = os.environ.get("OPENAI_API_KEY", "").strip() or None
+        base_url = os.environ.get("GENRUNTIME_BASE_URL", "").strip() or None
+        openai_compatible_api_key = os.environ.get("GENRUNTIME_API_KEY", "").strip() or None
+        openai_compatible_headers = (
+            os.environ.get("GENRUNTIME_HEADERS_JSON", "").strip() or None
+        )
 
-        if raw_provider in ("anthropic", "mock", "openai"):
+        if raw_provider in ("anthropic", "mock", "openai", "openai_compatible"):
             provider = raw_provider
         else:
             if anthropic_api_key:
@@ -78,6 +92,11 @@ class Config:
             raise ConfigError("ANTHROPIC_API_KEY is not configured")
         if provider == "openai" and not openai_api_key:
             raise ConfigError("OPENAI_API_KEY is not configured")
+        if provider == "openai_compatible":
+            if not base_url:
+                raise ConfigError(
+                    "GENRUNTIME_BASE_URL is required for openai_compatible provider"
+                )
 
         model_override = _config_overrides.get("model")
         model_env = os.environ.get("GENRUNTIME_MODEL", "").strip()
@@ -86,7 +105,7 @@ class Config:
         else:
             model = model_env or None
 
-        if provider in ("anthropic", "openai"):
+        if provider in ("anthropic", "openai", "openai_compatible"):
             if not model:
                 raise ConfigError(f"Missing GENRUNTIME_MODEL for provider={provider}")
         else:
@@ -117,16 +136,34 @@ class Config:
             provider=provider,
             anthropic_api_key=anthropic_api_key,
             openai_api_key=openai_api_key,
+            openai_compatible_base_url=base_url if provider == "openai_compatible" else None,
+            openai_compatible_api_key=(
+                openai_compatible_api_key if provider == "openai_compatible" else None
+            ),
+            openai_compatible_headers_json=(
+                openai_compatible_headers if provider == "openai_compatible" else None
+            ),
         )
 
 
 def get_default_provider() -> "BaseProvider":
     """Return the default provider instance from current env config. Lazy import to avoid cycles."""
-    from genruntime.providers import AnthropicProvider, MockProvider, OpenAIProvider
+    from genruntime.providers import (
+        AnthropicProvider,
+        MockProvider,
+        OpenAICompatibleProvider,
+        OpenAIProvider,
+    )
 
     config = Config.from_env()
     if config.provider == "anthropic":
         return AnthropicProvider(api_key=config.anthropic_api_key)
     if config.provider == "openai":
         return OpenAIProvider(api_key=config.openai_api_key)
+    if config.provider == "openai_compatible":
+        return OpenAICompatibleProvider(
+            base_url=config.openai_compatible_base_url or "",
+            api_key=config.openai_compatible_api_key,
+            headers_json=config.openai_compatible_headers_json,
+        )
     return MockProvider()

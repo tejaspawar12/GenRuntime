@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genruntime"
-version = "0.5.0"
+version = "0.6.0"
 description = "LLM-as-a-Service runtime: reliable, observable, schema-validated inference"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,6 +24,7 @@ classifiers = [
 dependencies = [
     "anthropic>=0.18.0",
     "openai>=1.0.0",
+    "httpx>=0.24.0",
     "pydantic>=2.0.0",
     "fastapi>=0.100.0",
     "uvicorn[standard]>=0.22.0",
@@ -33,7 +34,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
-    "httpx>=0.24.0",
     "ruff>=0.1.0",
 ]
 

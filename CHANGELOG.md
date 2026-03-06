@@ -8,7 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-- (Next release)
+(No changes yet.)
+
+---
+
+## [0.6.0] — Self-hosted / local models (Phase 8)
+
+### Added
+
+- **OpenAI-compatible provider** — Use any server that exposes OpenAI-style `POST /v1/chat/completions` (LM Studio, vLLM, Ollama, gateways). Set `GENRUNTIME_PROVIDER=openai_compatible`, `GENRUNTIME_BASE_URL` (e.g. `http://localhost:1234/v1`), and `GENRUNTIME_MODEL`. Optional: `GENRUNTIME_API_KEY`, `GENRUNTIME_HEADERS_JSON`. Same retries, logging, and schema validation as other providers.
+- **Config** — `ProviderKind` includes `openai_compatible`; validated only when explicitly set (no auto-detect). `GET /ready` returns 200 when openai_compatible is configured with base URL and model; 503 when base URL or model missing.
+- **Examples** — `examples/local_models/` with LM Studio quickstart, `demo_generate.py`, `demo_structured.py`, and `schema.py`.
+- **README** — Self-hosted / local models section; Configuration table updated with `GENRUNTIME_BASE_URL`, `GENRUNTIME_API_KEY`, `GENRUNTIME_HEADERS_JSON`; Troubleshooting for openai_compatible.
+- **Dependency** — `httpx` added to main dependencies for the OpenAI-compatible HTTP client.
+
+### Changed
+
+- Version set to 0.6.0.
 
 ---
 
