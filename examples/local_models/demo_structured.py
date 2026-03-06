@@ -7,9 +7,9 @@ Uses schema.Summary. Set env as in demo_generate.py:
   GENRUNTIME_MODEL=<your-model-name>
 """
 
-from genruntime import generate_structured
-
 from schema import Summary
+
+from genruntime import generate_structured
 
 
 def main() -> None:

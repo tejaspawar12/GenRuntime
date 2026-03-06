@@ -158,7 +158,7 @@ def test_config_openai_compatible_requires_model(monkeypatch: pytest.MonkeyPatch
 
 
 def test_config_openai_compatible_and_get_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    """openai_compatible with base_url + model -> get_default_provider returns OpenAICompatibleProvider."""
+    """get_default_provider returns OpenAICompatibleProvider when openai_compatible configured."""
     monkeypatch.setenv("GENRUNTIME_PROVIDER", "openai_compatible")
     monkeypatch.setenv("GENRUNTIME_BASE_URL", "http://localhost:1234")
     monkeypatch.setenv("GENRUNTIME_MODEL", "local/llama")

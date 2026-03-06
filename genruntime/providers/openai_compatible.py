@@ -111,7 +111,7 @@ class OpenAICompatibleProvider(BaseProvider):
             ) from None
         if response.status_code == 404:
             raise ProviderError(
-                f"OpenAI-compatible endpoint not found (404). Check GENRUNTIME_BASE_URL.",
+                "OpenAI-compatible endpoint not found (404). Check GENRUNTIME_BASE_URL.",
                 retryable=False,
             ) from None
         if response.status_code == 400:
